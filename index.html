@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Práctica examen COSEVI</title>
+  <style>
+    :root {
+      --brand: #0b63ce;
+      --ok: #2e7d32;
+      --ok-bg: #e8f7e8;
+      --bad: #c62828;
+      --bad-bg: #fdecea;
+      --muted: #6b7280;
+      --card: #ffffff;
+      --body: #f5f5f5;
+    }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background: var(--body); margin: 0; color: #111827; }
+    header { background: var(--brand); color: #fff; padding: 28px 16px; text-align: center; }
+    header h1 { margin: 0 0 6px; font-size: 28px; }
+    header p { margin: 0; opacity: .9; }
+    main { max-width: 860px; margin: 24px auto; padding: 0 16px; }
+    .card { background: var(--card); border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.06); padding: 18px; margin-bottom: 18px; }
+    fieldset { border: none; margin: 0 0 8px; padding: 0; }
+    legend { font-weight: 700; margin-bottom: 10px; }
+    .option { display: flex; align-items: center; gap: 8px; margin: 8px 0; padding: 8px 10px; border-radius: 8px; }
+    .option input { accent-color: var(--brand); }
+    .correct { background: var(--ok-bg); border-left: 4px solid var(--ok); }
+    .incorrect { background: var(--bad-bg); border-left: 4px solid var(--bad); }
+    .unanswered { outline: 2px dashed #f59e0b; background: #fff7ed; }
+    .tags { font-size: 12px; color: var(--muted); }
+    .actions { display: flex; gap: 12px; }
+    button { cursor: pointer; background: var(--brand); color: #fff; border: none; border-radius: 8px; padding: 10px 16px; font-weight: 600; }
+    button.secondary { background: #374151; }
+    button.ghost { background: transparent; color: var(--brand); border: 1px solid var(--brand); }
+    #score { font-weight: 700; }
+    details { background: #f9fafb; border-radius: 8px; padding: 12px; border: 1px solid #e5e7eb; }
+    summary { cursor: pointer; font-weight: 600; }
+    .small { font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Práctica para el examen teórico de manejo COSEVI</h1>
+    <p>Selecciona la respuesta correcta para cada pregunta y presiona «Calificar». Al finalizar verás cuáles fallaste y la opción correcta.</p>
+  </header>
+  <main>
+    <div id="quiz"></div>
+    <div class="card actions">
+      <button id="btnGrade">Calificar</button>
+      <button id="btnRetry" class="secondary" disabled>Reintentar</button>
+      <button id="btnClear" class="ghost">Limpiar selecciones</button>
+      <span id="score" style="margin-left:auto"></span>
+    </div>
+    <div id="resultsPanel"></div>
+  </main>
+
+  <script>
+    // --- Question bank (single choice). The correct one is index `answer` before shuffling. ---
+    const QUESTIONS = [
+      { q: "¿Cuál es la velocidad mínima en autopista según la Ley de Tránsito en Costa Rica?", options: ["50 km/h","60 km/h","80 km/h"], answer: 0 },
+      { q: "Si no existe demarcación ni señalización del límite de velocidad, ¿cuál es el límite general (no zona urbana de alta densidad)?", options: ["60 km/h","50 km/h","80 km/h"], answer: 0 },
+      { q: "¿Qué velocidad máxima se debe respetar en los pasos peatonales alrededor de escuelas u hospitales cuando hay personas presentes?", options: ["25 km/h","35 km/h","50 km/h"], answer: 0 },
+      { q: "¿Qué sanción recibe un conductor que circula a más de 120 km/h en vía pública?", options: ["Acumula 6 puntos y multa categoría A","Acumula 4 puntos y multa categoría B","No acumula puntos y recibe multa categoría C"], answer: 0 },
+      { q: "Según el artículo 36 de la Ley de Tránsito, ¿qué implementos de seguridad son obligatorios en el vehículo?", options: ["Chaleco reflectante, extintor, llanta de repuesto y dos triángulos o conos","Solo llanta de repuesto y extintor","Solo dos triángulos o conos"], answer: 0 },
+      { q: "¿Cómo se colocan los triángulos o conos por avería en carretera?", options: ["Uno a 15 m delante y otro a 90 m detrás","Ambos a 10 m del vehículo","Uno a 90 m delante y otro a 15 m detrás"], answer: 0 },
+      { q: "En prioridades de paso, ¿quién tiene la prioridad más alta?", options: ["El ferrocarril","El vehículo que circule por la calle","El que use la bocina primero"], answer: 0 },
+      { q: "Ley de mano derecha: cuando dos vehículos llegan a una intersección sin señalización, el conductor debe…", options: ["Ceder el paso al vehículo que llega por su derecha","Continuar porque llegó primero","Detenerse y tocar bocina"], answer: 0 },
+      { q: "Orden de maniobras en intersección (igualdad de condiciones)", options: ["Giro derecha → directo → giro izquierda","Directo → giro izquierda → giro derecha","Giro izquierda → directo → giro derecha"], answer: 0 },
+      { q: "Ante una señal de ALTO, el vehículo debe detenerse…", options: ["En la línea de parada; si no hay, antes de cruzar cediendo el paso","Solo si vienen peatones","Después del cruce para no entorpecer"], answer: 0 },
+      { q: "Al girar a la derecha en presencia de peatones cruzando, el conductor debe…", options: ["Cederles el paso","Hacerles señas para que se apuren","Continuar si la luz está en verde"], answer: 0 },
+      { q: "¿Está permitido estacionar a menos de 5 m de rampas para personas con discapacidad, esquinas o pasos peatonales?", options: ["No, está prohibido","Sí, si enciende las intermitentes","Solo por menos de 2 minutos"], answer: 0 },
+      { q: "Si un oficial detiene a un conductor que no porta los implementos obligatorios, la sanción es…", options: ["Categoría E, sin puntos","Categoría A, con 6 puntos","Categoría C, sin puntos"], answer: 0 }
+      // TODO: extend this array to ~100 items.
+    ];
+
+    // --- Config ---
+    const NUM_QUESTIONS = 10; // how many to show per session
+
+    // Fisher–Yates shuffle (non-mutating)
+    function shuffledCopy(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    // Sample N unique items from an array
+    function sampleN(arr, n) {
+      if (n >= arr.length) return shuffledCopy(arr);
+      const a = shuffledCopy(arr);
+      return a.slice(0, n);
+    }
+
+    // Build runtime questions with randomized option order
+    function buildRuntime(source) {
+      return source.map(q => {
+        const annotated = q.options.map((text, idx) => ({ text, isCorrect: idx === q.answer }));
+        const shuffled = shuffledCopy(annotated);
+        const answerIdx = shuffled.findIndex(opt => opt.isCorrect);
+        return { q: q.q, options: shuffled.map(o => o.text), answer: answerIdx };
+      });
+    }
+
+    // Create a randomized subset on page load
+    let SELECTED = sampleN(QUESTIONS, NUM_QUESTIONS);
+    let RUNTIME = buildRuntime(SELECTED);
+
+    const quizEl = document.getElementById('quiz');
+    const resultsPanel = document.getElementById('resultsPanel');
+    const scoreEl = document.getElementById('score');
+    const btnGrade = document.getElementById('btnGrade');
+    const btnRetry = document.getElementById('btnRetry');
+    const btnClear = document.getElementById('btnClear');
+
+    function createQuestion(index, item) {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'card';
+      const fs = document.createElement('fieldset');
+      const legend = document.createElement('legend');
+      legend.textContent = `${index + 1}. ${item.q}`;
+      fs.appendChild(legend);
+
+      item.options.forEach((text, optIdx) => {
+        const label = document.createElement('label');
+        label.className = 'option';
+        label.setAttribute('data-q', index);
+        label.setAttribute('data-idx', optIdx);
+
+        const input = document.createElement('input');
+        input.type = 'radio';
+        input.name = `q${index}`;
+        input.value = optIdx;
+
+        const span = document.createElement('span');
+        span.textContent = text;
+
+        label.appendChild(input);
+        label.appendChild(span);
+        fs.appendChild(label);
+      });
+
+      wrapper.appendChild(fs);
+      return wrapper;
+    }
+
+    function renderQuiz() {
+      quizEl.innerHTML = '';
+      RUNTIME.forEach((q, i) => quizEl.appendChild(createQuestion(i, q)));
+      scoreEl.textContent = '';
+      resultsPanel.innerHTML = '';
+    }
+
+    function clearSelection() {
+      document.querySelectorAll('input[type="radio"]').forEach(r => r.checked = false);
+      document.querySelectorAll('.correct,.incorrect,.unanswered').forEach(el => el.classList.remove('correct','incorrect','unanswered'));
+      scoreEl.textContent = '';
+      resultsPanel.innerHTML = '';
+    }
+
+    function gradeQuiz() {
+      let correctCount = 0;
+      const failed = [];
+
+      // Remove previous markings
+      document.querySelectorAll('.correct,.incorrect,.unanswered').forEach(el => el.classList.remove('correct','incorrect','unanswered'));
+
+      RUNTIME.forEach((q, i) => {
+        const optionsEls = [...document.querySelectorAll(`label.option[data-q="${i}"]`)];
+        const selected = optionsEls.find(l => l.querySelector('input').checked);
+
+        if (!selected) {
+          // Unanswered
+          optionsEls.forEach(l => l.classList.add('unanswered'));
+          failed.push({ i, chosen: null, correct: q.answer });
+          return;
+        }
+
+        const selectedIdx = Number(selected.getAttribute('data-idx'));
+        if (selectedIdx === q.answer) {
+          selected.classList.add('correct');
+          correctCount++;
+        } else {
+          selected.classList.add('incorrect');
+          const correctEl = optionsEls.find(l => Number(l.getAttribute('data-idx')) === q.answer);
+          if (correctEl) correctEl.classList.add('correct');
+          failed.push({ i, chosen: selectedIdx, correct: q.answer });
+        }
+      });
+
+      const total = RUNTIME.length;
+      scoreEl.textContent = `Puntuación: ${correctCount} / ${total}`;
+
+      // Detailed results panel
+      if (failed.length) {
+        const details = document.createElement('details');
+        details.className = 'card';
+        details.open = true;
+        const sum = document.createElement('summary');
+        sum.textContent = `Revisión: ${failed.length} respuesta(s) incorrecta(s) o sin responder`;
+        details.appendChild(sum);
+
+        const list = document.createElement('ol');
+        failed.forEach(({ i, chosen, correct }) => {
+          const li = document.createElement('li');
+          const yourAnswer = chosen === null ? '— (sin responder)' : RUNTIME[i].options[chosen];
+          const correctAnswer = RUNTIME[i].options[correct];
+          li.innerHTML = `<div><strong>${i+1}.</strong> ${RUNTIME[i].q}</div>
+                          <div class="small">Tu respuesta: <em>${yourAnswer}</em></div>
+                          <div class="small">Correcta: <strong>${correctAnswer}</strong></div>`;
+          list.appendChild(li);
+        });
+        details.appendChild(list);
+        resultsPanel.innerHTML = '';
+        resultsPanel.appendChild(details);
+
+        const firstBad = document.querySelector('.incorrect, .unanswered');
+        if (firstBad) firstBad.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else {
+        resultsPanel.innerHTML = '<div class="card">🎉 ¡Perfecto! Todas correctas.</div>';
+      }
+
+      // Lock inputs and enable retry
+      document.querySelectorAll('input[type="radio"]').forEach(r => r.disabled = true);
+      btnRetry.disabled = false;
+    }
+
+    function retryQuiz() {
+      document.querySelectorAll('input[type="radio"]').forEach(r => r.disabled = false);
+      clearSelection();
+      // keep the same question set on retry
+      renderQuiz();
+      btnRetry.disabled = true;
+    }
+
+    // Optional: new randomized set without reloading
+    const newSetBtn = document.createElement('button');
+    newSetBtn.className = 'ghost';
+    newSetBtn.textContent = 'Nuevo set';
+    newSetBtn.addEventListener('click', () => {
+      document.querySelectorAll('input[type="radio"]').forEach(r => r.disabled = false);
+      SELECTED = sampleN(QUESTIONS, NUM_QUESTIONS);
+      RUNTIME = buildRuntime(SELECTED);
+      clearSelection();
+      renderQuiz();
+      btnRetry.disabled = true;
+    });
+    document.querySelector('.actions').insertBefore(newSetBtn, document.getElementById('score'));
+
+    btnGrade.addEventListener('click', gradeQuiz);
+    btnRetry.addEventListener('click', retryQuiz);
+    btnClear.addEventListener('click', clearSelection);
+
+    renderQuiz();
+  </script>
+</body>
+</html>
